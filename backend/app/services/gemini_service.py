@@ -2,6 +2,7 @@ import google.generativeai as genai
 from typing import List, Dict, Any, Optional
 import logging
 import json
+import re
 from app.core.config import get_settings
 from app.core.exceptions import GeminiAPIException
 
@@ -116,10 +117,9 @@ class GeminiService:
 
             result_text = response.text.strip()
 
-            # Parse JSON response
-            try:
-                result = json.loads(result_text)
-            except json.JSONDecodeError:
+            # Parse JSON response (handle code fences and extra text)
+            result = self._parse_json_from_text(result_text)
+            if result is None:
                 # If not valid JSON, treat as plain text answer
                 result = {
                     "value": result_text,
@@ -271,6 +271,32 @@ Rules:
 Extract now:"""
 
         return prompt
+
+    def _parse_json_from_text(self, text: str) -> Optional[Dict[str, Any]]:
+        """Best-effort JSON extraction from model output.
+
+        Handles code fences and extra surrounding text.
+        """
+        # Strip markdown code fences if present
+        fenced_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+        if fenced_match:
+            text = fenced_match.group(1).strip()
+
+        # Try direct JSON parse
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+
+        # Fallback: extract first JSON object in text
+        obj_match = re.search(r"(\{.*\})", text, re.DOTALL)
+        if obj_match:
+            try:
+                return json.loads(obj_match.group(1))
+            except json.JSONDecodeError:
+                return None
+
+        return None
 
     def chat(
         self,

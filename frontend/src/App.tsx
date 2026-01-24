@@ -30,16 +30,6 @@ function App() {
     sessionIdRef.current = sessionId;
   }, [sessionId]);
 
-  const updateProgressFromString = (progressText?: string) => {
-    if (!progressText) return;
-    const [completedStr, totalStr] = progressText.split("/");
-    const completed = Number(completedStr);
-    const total = Number(totalStr);
-    if (!Number.isNaN(completed) && !Number.isNaN(total)) {
-      setProgress({ completed, total });
-    }
-  };
-
   const refreshSessionStatus = async (currentSessionId: string) => {
     try {
       const response = await fetch(
@@ -78,9 +68,9 @@ function App() {
 
     const data = await response.json();
     setSessionId(data.session_id);
-    updateProgressFromString(data.progress);
     setMessages([{ role: "assistant", content: data.first_question }]);
     speakMessage(data.first_question);
+    await refreshSessionStatus(data.session_id);
   };
 
   const handleUserMessage = async (message: string) => {
@@ -114,7 +104,6 @@ function App() {
       }
 
       const data = await response.json();
-      updateProgressFromString(data.progress);
       if (typeof data.completed === "boolean") {
         setIsCompleted(data.completed);
       }
