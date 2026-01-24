@@ -26,6 +26,9 @@ import PyPDF2
 import io
 
 
+
+
+
 app = FastAPI(title="PDF Voice Form Filler API")
 
 # CORS middleware
@@ -98,7 +101,7 @@ IMPORTANT INSTRUCTIONS:
         full_prompt = f"{system_prompt}\n\nUser: {user_message}\nAssistant:"
         
         response = client.models.generate_content(
-            model="gemini-1.5-flash",
+            model="gemini-flash-latest",
             contents=full_prompt
         )
 
@@ -120,6 +123,7 @@ IMPORTANT INSTRUCTIONS:
             "isComplete": len(filled_data) >= len(form_fields) if form_fields else False
         }
     except Exception as error:
+
         print(f'❌ Gemini API error: {error}')
         print(f'Error type: {type(error).__name__}')
         import traceback
