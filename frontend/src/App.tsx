@@ -1,13 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import "./App.css";
 
-const API_BASE_URL = "http://localhost:3001";
-
-interface FormField {
-  name: string;
-  type: string;
-  value: string;
-}
+const API_BASE_URL = "http://localhost:8000";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -16,8 +10,9 @@ interface ChatMessage {
 
 function App() {
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [formFields, setFormFields] = useState<FormField[]>([]);
-  const [filledData, setFilledData] = useState<Record<string, string>>({});
+  const [completedFields, setCompletedFields] = useState<string[]>([]);
+  const [progress, setProgress] = useState({ completed: 0, total: 0 });
+  const [isCompleted, setIsCompleted] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -34,6 +29,59 @@ function App() {
   useEffect(() => {
     sessionIdRef.current = sessionId;
   }, [sessionId]);
+
+  const updateProgressFromString = (progressText?: string) => {
+    if (!progressText) return;
+    const [completedStr, totalStr] = progressText.split("/");
+    const completed = Number(completedStr);
+    const total = Number(totalStr);
+    if (!Number.isNaN(completed) && !Number.isNaN(total)) {
+      setProgress({ completed, total });
+    }
+  };
+
+  const refreshSessionStatus = async (currentSessionId: string) => {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/forms/conversation/${currentSessionId}/status`,
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Array.isArray(data.completed_fields)) {
+        setCompletedFields(data.completed_fields);
+      }
+      if (typeof data.total_fields === "number") {
+        setProgress({
+          completed: data.completed_fields?.length || 0,
+          total: data.total_fields,
+        });
+      }
+      if (typeof data.completed === "boolean") {
+        setIsCompleted(data.completed);
+      }
+    } catch (error) {
+      console.error("Status refresh error:", error);
+    }
+  };
+
+  const startConversation = async (newFormId: string) => {
+    const response = await fetch(
+      `${API_BASE_URL}/api/forms/${newFormId}/start-conversation`,
+      {
+        method: "POST",
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to start conversation");
+    }
+
+    const data = await response.json();
+    setSessionId(data.session_id);
+    updateProgressFromString(data.progress);
+    setMessages([{ role: "assistant", content: data.first_question }]);
+    speakMessage(data.first_question);
+  };
 
   const handleUserMessage = async (message: string) => {
     const currentSessionId = sessionIdRef.current;
@@ -52,38 +100,49 @@ function App() {
     setMessages((prev) => [...prev, userMessage]);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId: currentSessionId,
-          userMessage: message,
-        }),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/api/forms/conversation/${currentSessionId}/message`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message }),
+        },
+      );
 
       if (!response.ok) {
         throw new Error("Chat request failed");
       }
 
       const data = await response.json();
-
-      // Update filled data
-      if (data.filledData) {
-        setFilledData(data.filledData);
+      updateProgressFromString(data.progress);
+      if (typeof data.completed === "boolean") {
+        setIsCompleted(data.completed);
       }
+
+      const assistantParts = [
+        data.confirmation,
+        data.next_question,
+        data.message,
+      ].filter(Boolean);
+      const assistantText =
+        assistantParts.length > 0
+          ? assistantParts.join(" ")
+          : "Thanks! Let's continue.";
 
       // Add assistant message
       const assistantMessage: ChatMessage = {
         role: "assistant",
-        content: data.message,
+        content: assistantText,
       };
       setMessages((prev) => [...prev, assistantMessage]);
 
       // Speak the response
-      speakMessage(data.message);
+      speakMessage(assistantText);
+
+      await refreshSessionStatus(currentSessionId);
 
       // If form is complete, offer to download
-      if (data.isComplete) {
+      if (data.completed) {
         setTimeout(() => {
           speakMessage(
             "Great! Your form is complete. Would you like me to download the filled form for you?",
@@ -114,22 +173,26 @@ function App() {
 
     if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
       console.log("✅ Speech recognition is supported!");
-      const SpeechRecognition =
-        (window as any).webkitSpeechRecognition ||
-        (window as any).SpeechRecognition;
+      const SpeechRecognitionCtor =
+        window.SpeechRecognition ?? window.webkitSpeechRecognition;
+      if (!SpeechRecognitionCtor) {
+        console.error("❌ Speech recognition constructor not available");
+        return;
+      }
       console.log("Creating new SpeechRecognition instance...");
-      recognitionRef.current = new SpeechRecognition();
+      const recognition = new SpeechRecognitionCtor();
+      recognitionRef.current = recognition;
       console.log(
         "✅ SpeechRecognition instance created:",
         recognitionRef.current,
       );
 
-      recognitionRef.current.continuous = true; // Keep listening
-      recognitionRef.current.interimResults = true; // Show interim results
-      recognitionRef.current.lang = "en-US";
+      recognition.continuous = true; // Keep listening
+      recognition.interimResults = true; // Show interim results
+      recognition.lang = "en-US";
       console.log("✅ Speech recognition configured");
 
-      recognitionRef.current.onstart = () => {
+      recognition.onstart = () => {
         console.log(
           "✅ Speech recognition started successfully - ONSTART event fired",
         );
@@ -142,7 +205,7 @@ function App() {
         }
       };
 
-      recognitionRef.current.onresult = (event: SpeechRecognitionEvent) => {
+      recognition.onresult = (event: SpeechRecognitionEvent) => {
         console.log(
           "🎤 Speech recognition result received. Results count:",
           event.results.length,
@@ -175,7 +238,7 @@ function App() {
       // Track if we've had a network error to prevent restart loops
       let hasNetworkError = false;
 
-      recognitionRef.current.onerror = (event: any) => {
+      recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
         console.error(
           "❌ Speech recognition error:",
           event.error,
@@ -241,7 +304,7 @@ function App() {
         }
       };
 
-      recognitionRef.current.onend = () => {
+      recognition.onend = () => {
         console.log(
           "🛑 Speech recognition ended. isListeningRef:",
           isListeningRef.current,
@@ -276,9 +339,9 @@ function App() {
                 console.log("🔄 Attempting to restart speech recognition...");
                 recognitionRef.current.start();
                 console.log("✅ Restart command sent");
-              } catch (e: any) {
+              } catch (e: unknown) {
                 // Recognition might already be starting or stopped
-                const errorMsg = e?.message || String(e);
+                const errorMsg = e instanceof Error ? e.message : String(e);
                 console.log("⚠️ Could not restart recognition:", errorMsg);
                 if (
                   errorMsg.includes("already started") ||
@@ -323,7 +386,8 @@ function App() {
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch (e) {
+        } catch (e: unknown) {
+          console.log(e);
           // Ignore errors on cleanup
         }
       }
@@ -341,10 +405,10 @@ function App() {
 
     setUploadStatus("Uploading PDF...");
     const formData = new FormData();
-    formData.append("pdf", file);
+    formData.append("file", file);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/upload-pdf`, {
+      const response = await fetch(`${API_BASE_URL}/api/forms/upload`, {
         method: "POST",
         body: formData,
       });
@@ -354,14 +418,15 @@ function App() {
       }
 
       const data = await response.json();
-      setSessionId(data.sessionId);
-      setFormFields(data.formFields);
-      setFilledData({});
-      setMessages([{ role: "assistant", content: data.message }]);
-      setUploadStatus("PDF uploaded successfully!");
+      if (typeof data.total_fields === "number") {
+        setProgress({ completed: 0, total: data.total_fields });
+      }
+      setCompletedFields([]);
+      setIsCompleted(false);
+      setMessages([]);
+      setUploadStatus(data.message || "PDF uploaded successfully!");
 
-      // Speak the welcome message
-      speakMessage(data.message);
+      await startConversation(data.form_id);
     } catch (error) {
       console.error("Upload error:", error);
       setUploadStatus("Failed to upload PDF. Please try again.");
@@ -421,7 +486,7 @@ function App() {
       // Permission granted, stop the stream (we just needed permission)
       stream.getTracks().forEach((track) => track.stop());
       console.log("✅ Microphone permission granted");
-    } catch (permissionError: any) {
+    } catch (permissionError: unknown) {
       console.error("❌ Microphone permission denied:", permissionError);
       alert(
         "Microphone access is required. Please allow microphone access and try again.",
@@ -439,11 +504,11 @@ function App() {
       console.log("Starting speech recognition...");
       recognitionRef.current.start();
       console.log("Speech recognition start() called");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("❌ Error starting speech recognition:", error);
       setIsListening(false);
       isListeningRef.current = false;
-      const errorMsg = error?.message || String(error);
+      const errorMsg = error instanceof Error ? error.message : String(error);
       console.error("Error details:", errorMsg);
 
       if (
@@ -484,11 +549,9 @@ function App() {
     if (!sessionId) return;
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/fill-pdf`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId }),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/api/forms/conversation/${sessionId}/download`,
+      );
 
       if (!response.ok) {
         throw new Error("Failed to generate filled PDF");
@@ -596,24 +659,24 @@ function App() {
                   <div
                     className="progress-fill"
                     style={{
-                      width: `${(Object.keys(filledData).length / formFields.length) * 100}%`,
+                      width:
+                        progress.total > 0
+                          ? `${(progress.completed / progress.total) * 100}%`
+                          : "0%",
                     }}
                   />
                 </div>
                 <p>
-                  {Object.keys(filledData).length} of {formFields.length} fields
-                  filled
+                  {progress.completed} of {progress.total} fields filled
                 </p>
               </div>
 
-              {Object.keys(filledData).length > 0 && (
+              {completedFields.length > 0 && (
                 <div className="filled-fields">
-                  <h3>Filled Fields</h3>
+                  <h3>Completed Fields</h3>
                   <ul>
-                    {Object.entries(filledData).map(([field, value]) => (
-                      <li key={field}>
-                        <strong>{field}:</strong> {value}
-                      </li>
+                    {completedFields.map((field) => (
+                      <li key={field}>{field}</li>
                     ))}
                   </ul>
                 </div>
@@ -622,7 +685,7 @@ function App() {
               <button
                 className="download-button"
                 onClick={downloadFilledPdf}
-                disabled={Object.keys(filledData).length === 0}
+                disabled={!isCompleted}
               >
                 📥 Download Filled PDF
               </button>
@@ -630,9 +693,16 @@ function App() {
               <button
                 className="reset-button"
                 onClick={() => {
+                  if (sessionId) {
+                    fetch(
+                      `${API_BASE_URL}/api/forms/conversation/${sessionId}`,
+                      { method: "DELETE" },
+                    ).catch(() => {});
+                  }
                   setSessionId(null);
-                  setFormFields([]);
-                  setFilledData({});
+                  setCompletedFields([]);
+                  setProgress({ completed: 0, total: 0 });
+                  setIsCompleted(false);
                   setMessages([]);
                   setUploadStatus("");
                 }}
