@@ -12,8 +12,7 @@ from app.routers import forms
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -41,7 +40,7 @@ app = FastAPI(
     title="Form Filling Assistant API",
     description="An accessible API for helping elderly and physically impaired users fill out PDF forms through conversational AI",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 # Configure CORS
@@ -63,10 +62,7 @@ async def form_filling_exception_handler(request: Request, exc: FormFillingExcep
     """Handle custom application exceptions."""
     return JSONResponse(
         status_code=exc.status_code,
-        content={
-            "error": exc.__class__.__name__,
-            "message": exc.message
-        }
+        content={"error": exc.__class__.__name__, "message": exc.message},
     )
 
 
@@ -78,21 +74,25 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         content={
             "error": "ValidationError",
             "message": "Invalid request data",
-            "details": exc.errors()
-        }
+            "details": exc.errors(),
+        },
     )
 
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request: Request, exc: Exception):
     """Handle uncaught exceptions."""
-    logger.error(f"Uncaught exception: {str(exc)}", exc_info=True)
+    import traceback
+
+    error_details = traceback.format_exc()
+    logger.error(f"Uncaught exception: {str(exc)}\n{error_details}")
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "error": "InternalServerError",
-            "message": "An unexpected error occurred"
-        }
+            "message": str(exc),  # Include actual error message for debugging
+            "type": exc.__class__.__name__,
+        },
     )
 
 
@@ -103,14 +103,11 @@ async def root():
     return {
         "status": "healthy",
         "service": "Form Filling Assistant API",
-        "version": "1.0.0"
+        "version": "1.0.0",
     }
 
 
 @app.get("/health", tags=["health"])
 async def health_check():
     """Health check endpoint."""
-    return {
-        "status": "healthy",
-        "service": "Form Filling Assistant API"
-    }
+    return {"status": "healthy", "service": "Form Filling Assistant API"}
