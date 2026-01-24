@@ -566,9 +566,9 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>🎤 PDF Voice Form Filler</h1>
+        <h1>EzForm</h1>
         <p>
-          Fill out PDF forms using your voice - no typing or reading required!
+          Fill out PDF forms just by chatting - no typing or reading necessary!
         </p>
       </header>
 
