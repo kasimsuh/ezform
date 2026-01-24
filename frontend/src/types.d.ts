@@ -56,3 +56,8 @@ declare const SpeechRecognition: {
 declare const webkitSpeechRecognition: {
   new (): SpeechRecognition;
 };
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
