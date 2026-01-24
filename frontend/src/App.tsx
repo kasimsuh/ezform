@@ -4,6 +4,7 @@ import Footer from "./components/Footer";
 import ResetBtn from "./components/ResetBtn";
 
 import "./App.css";
+import logo from "./assets/EZ Form.png";
 import DownloadBtn from "./components/DownloadBtn";
 import FormProgress from "./components/FormProgress";
 import CompletedFields from "./components/CompletedFields";
@@ -22,6 +23,15 @@ function App() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string>("");
   const [loading, setLoading] = useState(false);
+
+  const resetToUpload = () => {
+    setSessionId(null);
+    setCompletedFields([]);
+    setProgress({ completed: 0, total: 0 });
+    setIsCompleted(false);
+    setMessages([]);
+    setUploadStatus("");
+  };
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const synthRef = useRef<SpeechSynthesis | null>(null);
