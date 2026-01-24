@@ -52,7 +52,7 @@ cd HackHive2026
    ```bash
    # On Windows
    python -m venv venv
-   venv\Scripts\Activate.ps1
+   .\.venv\Scripts\Activate.ps1
    
    # On macOS/Linux
    python3 -m venv venv
