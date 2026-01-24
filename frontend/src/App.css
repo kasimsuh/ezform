@@ -383,3 +383,20 @@ body {
     max-width: 85%;
   }
 }
+
+/* Spinner (Loader2) */
+
+/* Standard spin animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The class you are using in your JS */
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
