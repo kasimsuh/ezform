@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
 import "./App.css";
+import logo from "./assets/EZ Form.png";
 
 const API_BASE_URL = "http://localhost:8000";
 
@@ -573,7 +574,7 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>EzForm</h1>
+        <img src={logo} alt="EzForm Logo" className="app-logo" />
         <p>
           Fill out PDF forms just by chatting - no typing or reading necessary!
         </p>
