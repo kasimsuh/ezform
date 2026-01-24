@@ -36,3 +36,7 @@ temp/
 .flaskenv
 secrets.toml
 config.yaml
+
+# Uploaded files
+uploads/
+*.pdf
