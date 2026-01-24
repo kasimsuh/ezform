@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from "react";
+import { Loader2 } from "lucide-react";
+
 import "./App.css";
 
 const API_BASE_URL = "http://localhost:8000";
@@ -17,6 +19,7 @@ function App() {
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string>("");
+  const [loading, setLoading] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const synthRef = useRef<SpeechSynthesis | null>(null);
@@ -396,6 +399,8 @@ function App() {
     const formData = new FormData();
     formData.append("file", file);
 
+    setLoading(true);
+
     try {
       const response = await fetch(`${API_BASE_URL}/api/forms/upload`, {
         method: "POST",
@@ -419,6 +424,8 @@ function App() {
     } catch (error) {
       console.error("Upload error:", error);
       setUploadStatus("Failed to upload PDF. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -586,9 +593,14 @@ function App() {
               />
               <button
                 className="upload-button"
+                disabled={loading}
                 onClick={() => fileInputRef.current?.click()}
               >
-                📄 Choose PDF File
+                {loading ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  "📄 Choose PDF File"
+                )}
               </button>
               {uploadStatus && <p className="upload-status">{uploadStatus}</p>}
             </div>
