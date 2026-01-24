@@ -21,9 +21,10 @@ class Settings(BaseSettings):
     cors_origins: list = ["http://localhost:3000", "http://localhost:5173"]
 
     # Gemini Configuration
-    gemini_model: str = "gemini-1.5-flash"
+    gemini_model: str = "gemini-3-flash-preview"
     gemini_temperature: float = 0.7
     gemini_max_tokens: int = 1024
+
 
     class Config:
         env_file = ".env"

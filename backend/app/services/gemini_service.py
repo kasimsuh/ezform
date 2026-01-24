@@ -317,4 +317,3 @@ Assistant:"""
         except Exception as e:
             logger.error(f"Failed to chat: {str(e)}")
             raise GeminiAPIException(f"Chat failed: {str(e)}")
-
