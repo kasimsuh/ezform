@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg
+*.egg-info/
+*.so
+*.mo
+
+# Virtual environment
+.venv/
+venv/
+env/
+ENV/
+build/
+develop-eggs/
+dist/
+parts/
+sdist/
+var/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Editor/OS Files
+.DS_Store
+.vscode/
+.idea/
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+temp/
+
+# Sensitive Information (adjust as needed)
+.env
+.flaskenv
+secrets.toml
+config.yaml
