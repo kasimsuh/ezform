@@ -22,6 +22,15 @@ function App() {
   const [uploadStatus, setUploadStatus] = useState<string>("");
   const [loading, setLoading] = useState(false);
 
+  const resetToUpload = () => {
+    setSessionId(null);
+    setCompletedFields([]);
+    setProgress({ completed: 0, total: 0 });
+    setIsCompleted(false);
+    setMessages([]);
+    setUploadStatus("");
+  };
+
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const synthRef = useRef<SpeechSynthesis | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -574,7 +583,13 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <img src={logo} alt="EzForm Logo" className="app-logo" />
+        <img 
+          src={logo} 
+          alt="EzForm Logo" 
+          className="app-logo" 
+          onClick={resetToUpload}
+          style={{ cursor: "pointer" }}
+        />
         <p>
           Fill out PDF forms just by chatting - no typing or reading necessary!
         </p>
