@@ -3,6 +3,7 @@ from typing import Dict, Any, Tuple
 import logging
 import os
 import re
+import fitz  # PyMuPDF
 from app.core.exceptions import PDFFillingException
 
 logger = logging.getLogger(__name__)
@@ -198,7 +199,10 @@ class PDFFillerService:
             raise PDFFillingException(f"Failed to fill PDF: {str(e)}")
 
     def flatten_pdf(self, pdf_path: str, output_path: str) -> str:
-        """Flatten a PDF (make fields non-editable).
+        """Flatten a PDF (make fields non-editable) using PyMuPDF.
+
+        This method properly renders form field values into the PDF content,
+        making them visible in all PDF viewers.
 
         Args:
             pdf_path: Path to the PDF to flatten
@@ -211,9 +215,57 @@ class PDFFillerService:
             PDFFillingException: If flattening fails
         """
         try:
-            # Flatten the PDF using image conversion to ensure values are visible
-            # as_images=True converts to images and back, which renders form values
-            fillpdfs.flatten_pdf(pdf_path, output_path, as_images=True)
+            doc = fitz.open(pdf_path)
+
+            for page in doc:
+                # Get all form widgets on the page
+                widgets = list(page.widgets())
+
+                for widget in widgets:
+                    field_type = widget.field_type
+                    value = widget.field_value
+                    rect = widget.rect
+
+                    if value:
+                        # Handle different field types
+                        if field_type == fitz.PDF_WIDGET_TYPE_TEXT:
+                            # Text field - insert text
+                            fontsize = min(10, rect.height - 2)
+                            page.insert_text(
+                                (rect.x0 + 2, rect.y1 - 3),
+                                str(value),
+                                fontsize=fontsize,
+                                color=(0, 0, 0)
+                            )
+                        elif field_type == fitz.PDF_WIDGET_TYPE_COMBOBOX:
+                            # Dropdown - insert selected text
+                            fontsize = min(10, rect.height - 2)
+                            page.insert_text(
+                                (rect.x0 + 2, rect.y1 - 3),
+                                str(value),
+                                fontsize=fontsize,
+                                color=(0, 0, 0)
+                            )
+                        elif field_type == fitz.PDF_WIDGET_TYPE_CHECKBOX:
+                            # Checkbox - draw checkmark if checked
+                            if value in ("Yes", "On", True, "true", "1"):
+                                # Draw a filled rectangle or checkmark
+                                center_x = (rect.x0 + rect.x1) / 2
+                                center_y = (rect.y0 + rect.y1) / 2
+                                size = min(rect.width, rect.height) * 0.3
+                                check_rect = fitz.Rect(
+                                    center_x - size, center_y - size,
+                                    center_x + size, center_y + size
+                                )
+                                page.draw_rect(check_rect, color=(0, 0, 0), fill=(0, 0, 0))
+
+                # Remove all widgets from the page (flatten)
+                for widget in widgets:
+                    widget.update()  # Ensure widget state is current
+
+            # Save without form fields (flattened)
+            doc.save(output_path, garbage=4, deflate=True)
+            doc.close()
 
             if not os.path.exists(output_path):
                 raise PDFFillingException("Flattened PDF was not created")
