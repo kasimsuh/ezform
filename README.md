@@ -1,4 +1,4 @@
-# PDF Voice Form Filler 🎤
+# Ez Form - PDF Voice Form Filler 🎤
 
 A voice-enabled application that helps users fill out PDF forms using natural language conversation with an AI assistant. No typing or reading required!
 
@@ -13,11 +13,13 @@ A voice-enabled application that helps users fill out PDF forms using natural la
 ## Tech Stack
 
 ### Backend
+
 - **FastAPI** (Python) - High-performance web framework
 - **Google Gemini API** - AI conversation engine
 - **PyPDF2** - PDF processing and form field extraction
 
 ### Frontend
+
 - **React** with **TypeScript** - Modern UI framework
 - **Web Speech API** - Browser-native speech recognition and synthesis
 - **Vite** - Fast build tool
@@ -27,6 +29,7 @@ A voice-enabled application that helps users fill out PDF forms using natural la
 ### Prerequisites
 
 Before you begin, make sure you have:
+
 - **Python 3.8+** installed ([Download](https://www.python.org/downloads/))
 - **Node.js 16+** and **npm** installed ([Download](https://nodejs.org/))
 - **Git** installed ([Download](https://git-scm.com/))
@@ -44,70 +47,80 @@ cd HackHive2026
 #### Step 2: Backend Setup
 
 1. **Navigate to the backend directory**:
+
    ```bash
    cd backend
    ```
 
 2. **Create a virtual environment** (recommended):
+
    ```bash
    # On Windows
    python -m venv venv
    .\.venv\Scripts\Activate.ps1
-   
+
    # On macOS/Linux
    python3 -m venv venv
    source venv/bin/activate.ps1
    ```
 
 3. **Install Python dependencies**:
+
    ```bash
    pip install -r requirements.txt
    ```
 
 4. **Create a `.env` file** in the backend directory:
+
    ```bash
    # Windows
    copy .env.example .env
-   
+
    # macOS/Linux
    cp .env.example .env
    ```
 
 5. **Add your Gemini API key** to `.env`:
+
    ```
    GEMINI_API_KEY=your_actual_api_key_here
    ```
 
 6. **Start the backend server**:
    With uvicorn:
+
    ```bash
    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
    ```
-   
+
    ✅ Backend will run at `http://localhost:8000`
 
 #### Step 3: Frontend Setup
 
 1. **Open a new terminal and navigate to the frontend directory**:
+
    ```bash
    cd frontend
    ```
 
 2. **Install Node dependencies**:
+
    ```bash
    npm install
    ```
 
 3. **Start the development server**:
+
    ```bash
    npm run dev
    ```
-   
+
    ✅ Frontend will run at `http://localhost:5173`
 
 #### Step 4: Access the Application
 
 Open your browser and go to:
+
 ```
 http://localhost:5173
 ```
@@ -117,11 +130,13 @@ http://localhost:5173
 ### Troubleshooting
 
 **Backend won't start:**
+
 - Make sure Python 3.8+ is installed: `python --version`
 - Check that all dependencies are installed: `pip install -r requirements.txt`
 - Make sure port 8000 is not in use, or change it: `uvicorn app.main:app --port 8001`
 
 **Frontend won't start:**
+
 - Make sure Node.js 16+ is installed: `node --version`
 - Delete `node_modules` and try again:
   ```bash
@@ -131,11 +146,13 @@ http://localhost:5173
   ```
 
 **API Key errors:**
+
 - Verify your `.env` file is in the `backend` folder
 - Make sure the API key is valid: `GEMINI_API_KEY=your_key_here`
 - The app works without a key but with limited AI responses
 
 **Speech recognition not working:**
+
 - Use a modern browser (Chrome or Edge recommended)
 - Ensure your microphone is connected and permitted
 - Check browser console for errors (F12 → Console)
@@ -168,3 +185,9 @@ http://localhost:5173
 
 ## License
 
+## Contributors
+
+- Raihan Carder
+- Tony Park
+- Suhi Kasim
+- Aarnav Shrivastava
