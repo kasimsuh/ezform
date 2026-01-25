@@ -10,7 +10,7 @@ body {
     "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #fffde7;
   min-height: 100vh;
 }
 
@@ -21,21 +21,31 @@ body {
 }
 
 .app-header {
-  background: rgba(255, 255, 255, 0.95);
-  padding: 2rem;
-  text-align: center;
+  background: #f6e3ba;
+  padding: 0.8rem 2rem 1.5rem 2rem;
+  text-align: left;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.app-logo {
+  max-height: 120px;
+  max-width: 400px;
+  object-fit: contain;
+  margin: 0 0 0.3rem -8rem;
 }
 
 .app-header h1 {
   font-size: 2.5rem;
-  color: #333;
+  color: #333333;
   margin-bottom: 0.5rem;
+  text-align: left;
 }
 
 .app-header p {
-  color: #666;
-  font-size: 1.1rem;
+  color: #666666;
+  font-size: 0.9rem;
+  text-align: left;
+  margin: -0.8rem 0 0 1rem;
 }
 
 .app-main {
@@ -48,26 +58,32 @@ body {
 
 .upload-section {
   width: 100%;
-  max-width: 600px;
+  max-width: 1000px;
+  min-height: 500px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .upload-card {
-  background: white;
+  background: #f6e3ba;
   border-radius: 16px;
-  padding: 3rem;
+  padding: 5rem;
   text-align: center;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+  width: 100%;
+  border: 3px dotted #333333;
 }
 
 .upload-card h2 {
-  color: #333;
+  color: #333333;
   margin-bottom: 2rem;
   font-size: 1.8rem;
 }
 
 .upload-button {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: #fffcc7;
+  color: #333333;
   border: none;
   padding: 1rem 2rem;
   font-size: 1.2rem;
@@ -81,7 +97,7 @@ body {
 
 .upload-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 5px 20px rgba(100, 100, 100, 0.4);
 }
 
 .upload-button:active {
@@ -90,7 +106,7 @@ body {
 
 .upload-status {
   margin-top: 1rem;
-  color: #666;
+  color: #000000;
   font-size: 0.9rem;
 }
 
@@ -100,7 +116,7 @@ body {
 }
 
 .chat-container {
-  background: white;
+  background: #f6e3ba;
   border-radius: 16px;
   padding: 2rem;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
@@ -111,7 +127,7 @@ body {
   overflow-y: auto;
   margin-bottom: 2rem;
   padding: 1rem;
-  background: #f8f9fa;
+  background: #fffde7;
   border-radius: 8px;
 }
 
@@ -148,13 +164,15 @@ body {
 }
 
 .message.user .message-content {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: #f6e3ba;
+  color: #333333;
+  border: 1px solid #333333;
 }
 
 .message.assistant .message-content {
-  background: #e9ecef;
-  color: #333;
+  background: #fffde7;
+  color: #333333;
+  border: 1px solid #333333;
 }
 
 .voice-controls {
@@ -166,8 +184,8 @@ body {
 }
 
 .voice-button {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: #fffcc7;
+  color: #333333;
   border: none;
   padding: 1rem 2rem;
   font-size: 1.1rem;
@@ -182,7 +200,7 @@ body {
 
 .voice-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 5px 20px rgba(100, 100, 100, 0.4);
 }
 
 .voice-button:disabled {
@@ -206,7 +224,7 @@ body {
 }
 
 .speaking-indicator {
-  color: #667eea;
+  color: #000000;
   font-weight: 600;
   animation: blink 1s infinite;
 }
@@ -231,12 +249,12 @@ body {
 .form-progress {
   margin-bottom: 2rem;
   padding: 1.5rem;
-  background: #f8f9fa;
+  background: #fffde7;
   border-radius: 8px;
 }
 
 .form-progress h3 {
-  color: #333;
+  color: #333333;
   margin-bottom: 1rem;
   font-size: 1.2rem;
 }
@@ -244,7 +262,7 @@ body {
 .progress-bar {
   width: 100%;
   height: 24px;
-  background: #e9ecef;
+  background: #f0f0f0;
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 0.5rem;
@@ -252,7 +270,7 @@ body {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: #f6e3ba;
   transition: width 0.3s ease;
   border-radius: 12px;
 }
@@ -260,12 +278,12 @@ body {
 .filled-fields {
   margin-bottom: 2rem;
   padding: 1.5rem;
-  background: #f8f9fa;
+  background: #fffde7;
   border-radius: 8px;
 }
 
 .filled-fields h3 {
-  color: #333;
+  color: #333333;
   margin-bottom: 1rem;
   font-size: 1.2rem;
 }
@@ -276,8 +294,8 @@ body {
 
 .filled-fields li {
   padding: 0.5rem 0;
-  border-bottom: 1px solid #dee2e6;
-  color: #495057;
+  border-bottom: 1px solid #f0f0f0;
+  color: #333333;
 }
 
 .filled-fields li:last-child {
@@ -285,7 +303,7 @@ body {
 }
 
 .filled-fields strong {
-  color: #667eea;
+  color: #cc8b00;
   margin-right: 0.5rem;
 }
 
@@ -303,8 +321,8 @@ body {
 }
 
 .download-button {
-  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
-  color: white;
+  background: #fffcc7;
+  color: #333333;
 }
 
 .download-button:hover:not(:disabled) {
@@ -318,20 +336,20 @@ body {
 }
 
 .reset-button {
-  background: #6c757d;
-  color: white;
+  background: #fffde7;
+  color: #333333;
 }
 
 .reset-button:hover {
-  background: #5a6268;
+  background: #fff9e6;
   transform: translateY(-2px);
 }
 
 .app-footer {
-  background: rgba(255, 255, 255, 0.95);
+  background: #f6e3ba;
   padding: 1rem;
   text-align: center;
-  color: #666;
+  color: #333333;
   font-size: 0.9rem;
 }
 
@@ -341,17 +359,17 @@ body {
 }
 
 .messages::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #fffde7;
   border-radius: 4px;
 }
 
 .messages::-webkit-scrollbar-thumb {
-  background: #667eea;
+  background: #f6e3ba;
   border-radius: 4px;
 }
 
 .messages::-webkit-scrollbar-thumb:hover {
-  background: #764ba2;
+  background: #edd4a5;
 }
 
 /* Responsive design */
@@ -372,4 +390,21 @@ body {
   .message-content {
     max-width: 85%;
   }
+}
+
+/* Spinner (Loader2) */
+
+/* Standard spin animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The class you are using in your JS */
+.animate-spin {
+  animation: spin 1s linear infinite;
 }

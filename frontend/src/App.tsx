@@ -1,12 +1,16 @@
 import { useState, useRef, useEffect } from "react";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
+import ResetBtn from "./components/ResetBtn";
+
 import "./App.css";
+import DownloadBtn from "./components/DownloadBtn";
+import FormProgress from "./components/FormProgress";
+import CompletedFields from "./components/CompletedFields";
+import VoiceControls from "./components/VoiceControls";
+import UploadCard from "./components/UploadCard";
 
 const API_BASE_URL = "http://localhost:8000";
-
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
 
 function App() {
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -17,6 +21,16 @@ function App() {
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string>("");
+  const [loading, setLoading] = useState(false);
+
+  const resetToUpload = () => {
+    setSessionId(null);
+    setCompletedFields([]);
+    setProgress({ completed: 0, total: 0 });
+    setIsCompleted(false);
+    setMessages([]);
+    setUploadStatus("");
+  };
 
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const synthRef = useRef<SpeechSynthesis | null>(null);
@@ -25,7 +39,6 @@ function App() {
   const isManuallyStoppedRef = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
 
-  // Update sessionId ref whenever sessionId changes
   useEffect(() => {
     sessionIdRef.current = sessionId;
   }, [sessionId]);
@@ -76,16 +89,9 @@ function App() {
   const handleUserMessage = async (message: string) => {
     const currentSessionId = sessionIdRef.current;
     if (!currentSessionId || !message.trim()) {
-      console.log(
-        "⚠️ Cannot process message - no sessionId or empty message. sessionId:",
-        currentSessionId,
-      );
       return;
     }
 
-    console.log("📨 Processing user message:", message);
-
-    // Add user message to chat
     const userMessage: ChatMessage = { role: "user", content: message };
     setMessages((prev) => [...prev, userMessage]);
 
@@ -148,80 +154,38 @@ function App() {
 
   // Initialize speech recognition
   useEffect(() => {
-    console.log(
-      "🔵 useEffect running - checking for speech recognition support...",
-    );
-    console.log(
-      "webkitSpeechRecognition in window:",
-      "webkitSpeechRecognition" in window,
-    );
-    console.log("SpeechRecognition in window:", "SpeechRecognition" in window);
-
     if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
-      console.log("✅ Speech recognition is supported!");
       const SpeechRecognitionCtor =
         window.SpeechRecognition ?? window.webkitSpeechRecognition;
       if (!SpeechRecognitionCtor) {
         console.error("❌ Speech recognition constructor not available");
         return;
       }
-      console.log("Creating new SpeechRecognition instance...");
       const recognition = new SpeechRecognitionCtor();
       recognitionRef.current = recognition;
-      console.log(
-        "✅ SpeechRecognition instance created:",
-        recognitionRef.current,
-      );
-
       recognition.continuous = true; // Keep listening
       recognition.interimResults = true; // Show interim results
       recognition.lang = "en-US";
-      console.log("✅ Speech recognition configured");
 
       recognition.onstart = () => {
-        console.log(
-          "✅ Speech recognition started successfully - ONSTART event fired",
-        );
         if (!isManuallyStoppedRef.current) {
           setIsListening(true);
           isListeningRef.current = true;
-          console.log("✅ Listening state updated to true");
-        } else {
-          console.log("⚠️ Not updating state - manually stopped flag is set");
         }
       };
 
       recognition.onresult = (event: SpeechRecognitionEvent) => {
-        console.log(
-          "🎤 Speech recognition result received. Results count:",
-          event.results.length,
-        );
-
         // Get the current result index
         const currentIndex = event.resultIndex;
         const currentResult = event.results[currentIndex];
         const transcript = currentResult[0].transcript;
-        const confidence = currentResult[0].confidence;
         const isFinal = currentResult.isFinal;
 
-        console.log("📝 Current result:", {
-          transcript,
-          isFinal,
-          confidence,
-          index: currentIndex,
-        });
-
-        // Process final results immediately
         if (isFinal && transcript.trim()) {
-          console.log("✅ Processing FINAL transcript:", transcript.trim());
           handleUserMessage(transcript.trim());
-        } else if (!isFinal) {
-          // Log interim results for debugging
-          console.log("⏳ Interim result:", transcript);
         }
       };
 
-      // Track if we've had a network error to prevent restart loops
       let hasNetworkError = false;
 
       recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
@@ -235,14 +199,11 @@ function App() {
         // Don't stop on all errors - some are recoverable
         if (event.error === "no-speech") {
           // No speech detected, but keep listening
-          console.log("⚠️ No speech detected, continuing to listen...");
           return;
         }
         if (event.error === "aborted") {
           // Was manually stopped, don't restart
-          if (!isManuallyStoppedRef.current) {
-            console.log("⚠️ Recognition aborted unexpectedly");
-          }
+
           setIsListening(false);
           isListeningRef.current = false;
         } else if (event.error === "not-allowed") {
@@ -286,23 +247,12 @@ function App() {
             "Full error:",
             event,
           );
-          // Don't stop on unknown errors, just log them
         }
       };
 
       recognition.onend = () => {
-        console.log(
-          "🛑 Speech recognition ended. isListeningRef:",
-          isListeningRef.current,
-          "isManuallyStopped:",
-          isManuallyStoppedRef.current,
-          "hasNetworkError:",
-          hasNetworkError,
-        );
-
         // Don't restart if we had a network error
         if (hasNetworkError) {
-          console.log("❌ Not restarting due to network error");
           setIsListening(false);
           isListeningRef.current = false;
           hasNetworkError = false; // Reset for next attempt
@@ -313,7 +263,6 @@ function App() {
         if (isListeningRef.current && !isManuallyStoppedRef.current) {
           // Restart recognition if it ended unexpectedly
           // Use a longer delay to ensure the previous session is fully closed
-          console.log("🔄 Will attempt to restart in 500ms...");
           setTimeout(() => {
             if (
               isListeningRef.current &&
@@ -322,19 +271,15 @@ function App() {
               recognitionRef.current
             ) {
               try {
-                console.log("🔄 Attempting to restart speech recognition...");
                 recognitionRef.current.start();
-                console.log("✅ Restart command sent");
               } catch (e: unknown) {
                 // Recognition might already be starting or stopped
                 const errorMsg = e instanceof Error ? e.message : String(e);
-                console.log("⚠️ Could not restart recognition:", errorMsg);
                 if (
                   errorMsg.includes("already started") ||
                   errorMsg.includes("started")
                 ) {
                   // Already running, that's fine - update state
-                  console.log("✅ Recognition already running, updating state");
                   setIsListening(true);
                   isListeningRef.current = true;
                   return;
@@ -344,19 +289,9 @@ function App() {
                 setIsListening(false);
                 isListeningRef.current = false;
               }
-            } else {
-              console.log(
-                "⚠️ Not restarting - conditions not met. isListeningRef:",
-                isListeningRef.current,
-                "isManuallyStopped:",
-                isManuallyStoppedRef.current,
-                "hasNetworkError:",
-                hasNetworkError,
-              );
             }
           }, 500); // Increased delay
         } else {
-          console.log("✅ Not restarting - manually stopped or not listening");
           setIsListening(false);
           isListeningRef.current = false;
         }
@@ -373,7 +308,7 @@ function App() {
         try {
           recognitionRef.current.stop();
         } catch (e: unknown) {
-          console.log(e);
+          console.error(e);
           // Ignore errors on cleanup
         }
       }
@@ -392,6 +327,8 @@ function App() {
     setUploadStatus("Uploading PDF...");
     const formData = new FormData();
     formData.append("file", file);
+
+    setLoading(true);
 
     try {
       const response = await fetch(`${API_BASE_URL}/api/forms/upload`, {
@@ -416,6 +353,8 @@ function App() {
     } catch (error) {
       console.error("Upload error:", error);
       setUploadStatus("Failed to upload PDF. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -438,8 +377,6 @@ function App() {
   };
 
   const startListening = async () => {
-    console.log("🔵 startListening function called!");
-
     if (!recognitionRef.current) {
       console.error("❌ recognitionRef.current is null!");
       alert(
@@ -448,10 +385,7 @@ function App() {
       return;
     }
 
-    console.log("✅ recognitionRef.current exists");
-
     if (isListening) {
-      console.log("⚠️ Already listening");
       return;
     }
 
@@ -463,15 +397,11 @@ function App() {
       return;
     }
 
-    console.log("🚀 Starting voice input...");
-
     // Request microphone permission first
     try {
-      console.log("Requesting microphone permission...");
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       // Permission granted, stop the stream (we just needed permission)
       stream.getTracks().forEach((track) => track.stop());
-      console.log("✅ Microphone permission granted");
     } catch (permissionError: unknown) {
       console.error("❌ Microphone permission denied:", permissionError);
       alert(
@@ -487,9 +417,7 @@ function App() {
       // Set state optimistically
       setIsListening(true);
 
-      console.log("Starting speech recognition...");
       recognitionRef.current.start();
-      console.log("Speech recognition start() called");
     } catch (error: unknown) {
       console.error("❌ Error starting speech recognition:", error);
       setIsListening(false);
@@ -502,7 +430,6 @@ function App() {
         errorMsg.includes("started")
       ) {
         // Already running, that's fine
-        console.log("Recognition already started, updating state");
         setIsListening(true);
         isListeningRef.current = true;
       } else {
@@ -522,7 +449,6 @@ function App() {
         isListeningRef.current = false;
         recognitionRef.current.stop();
         setIsListening(false);
-        console.log("Speech recognition stopped manually");
       } catch (error) {
         console.error("Error stopping speech recognition:", error);
         setIsListening(false);
@@ -560,35 +486,43 @@ function App() {
     }
   };
 
+  const resetApp = () => {
+    if (sessionId) {
+      fetch(`${API_BASE_URL}/api/forms/conversation/${sessionId}`, {
+        method: "DELETE",
+      }).catch(() => {});
+    }
+    setSessionId(null);
+    setCompletedFields([]);
+    setProgress({ completed: 0, total: 0 });
+    setIsCompleted(false);
+    setMessages([]);
+    setUploadStatus("");
+  };
+
+  const agentSoundListener = (
+    e: React.MouseEvent<HTMLButtonElement, MouseEvent>,
+  ) => {
+    e.preventDefault();
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  };
+
   return (
     <div className="app">
-      <header className="app-header">
-        <h1>🎤 PDF Voice Form Filler</h1>
-        <p>
-          Fill out PDF forms using your voice - no typing or reading required!
-        </p>
-      </header>
-
+      <Header resetToUpload={resetToUpload} />
       <main className="app-main">
         {!sessionId ? (
           <div className="upload-section">
-            <div className="upload-card">
-              <h2>Upload Your PDF Form</h2>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf"
-                onChange={handleFileUpload}
-                style={{ display: "none" }}
-              />
-              <button
-                className="upload-button"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                📄 Choose PDF File
-              </button>
-              {uploadStatus && <p className="upload-status">{uploadStatus}</p>}
-            </div>
+            <UploadCard
+              loading={loading}
+              uploadStatus={uploadStatus}
+              fileInputRef={fileInputRef}
+              handleFileUpload={handleFileUpload}
+            />
           </div>
         ) : (
           <div className="form-section">
@@ -601,108 +535,26 @@ function App() {
                 ))}
               </div>
 
-              <div className="voice-controls">
-                <button
-                  className={`voice-button ${isListening ? "listening" : ""}`}
-                  onClick={(e) => {
-                    console.log("🔵 Button clicked! isListening:", isListening);
-                    e.preventDefault();
-                    if (isListening) {
-                      stopListening();
-                    } else {
-                      startListening();
-                    }
-                  }}
-                  disabled={isSpeaking}
-                >
-                  {isListening ? "🛑 Stop Listening" : "🎤 Start Voice Input"}
-                </button>
-                {isListening && (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <span className="listening-indicator">
-                      🎙️ Listening... Speak now!
-                    </span>
-                    <small style={{ color: "#666", fontSize: "0.85rem" }}>
-                      Check browser console (F12) for debugging info
-                    </small>
-                  </div>
-                )}
-                {isSpeaking && (
-                  <span className="speaking-indicator">🔊 Speaking...</span>
-                )}
-              </div>
+              <VoiceControls
+                isListening={isListening}
+                isSpeaking={isSpeaking}
+                agentSoundListener={agentSoundListener}
+              />
 
-              <div className="form-progress">
-                <h3>Form Progress</h3>
-                <div className="progress-bar">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width:
-                        progress.total > 0
-                          ? `${(progress.completed / progress.total) * 100}%`
-                          : "0%",
-                    }}
-                  />
-                </div>
-                <p>
-                  {progress.completed} of {progress.total} fields filled
-                </p>
-              </div>
+              <FormProgress progress={progress} />
 
               {completedFields.length > 0 && (
-                <div className="filled-fields">
-                  <h3>Completed Fields</h3>
-                  <ul>
-                    {completedFields.map((field) => (
-                      <li key={field}>{field}</li>
-                    ))}
-                  </ul>
-                </div>
+                <CompletedFields completedFields={completedFields} />
               )}
 
-              <button
-                className="download-button"
-                onClick={downloadFilledPdf}
-                disabled={!isCompleted}
-              >
-                📥 Download Filled PDF
-              </button>
-
-              <button
-                className="reset-button"
-                onClick={() => {
-                  if (sessionId) {
-                    fetch(
-                      `${API_BASE_URL}/api/forms/conversation/${sessionId}`,
-                      { method: "DELETE" },
-                    ).catch(() => {});
-                  }
-                  setSessionId(null);
-                  setCompletedFields([]);
-                  setProgress({ completed: 0, total: 0 });
-                  setIsCompleted(false);
-                  setMessages([]);
-                  setUploadStatus("");
-                }}
-              >
-                🔄 Start Over
-              </button>
+              <DownloadBtn onClick={downloadFilledPdf} enabled={isCompleted} />
+              <ResetBtn onClick={resetApp} />
             </div>
           </div>
         )}
       </main>
 
-      <footer className="app-footer">
-        <p>Powered by Google Gemini AI • Voice-enabled form filling</p>
-      </footer>
+      <Footer />
     </div>
   );
 }
