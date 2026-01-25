@@ -162,8 +162,8 @@ async def send_message(
 ) -> ConversationResponse:
     """Process user message and return response."""
     try:
-        # Process the message
-        response_data = conversation_manager.process_user_message(
+        # Process the message (using async version for better concurrency)
+        response_data = await conversation_manager.process_user_message_async(
             session_id,
             request.message
         )
@@ -230,12 +230,29 @@ async def download_filled_pdf(session_id: str) -> FileResponse:
         # Get original PDF path and collected data
         original_pdf = session["pdf_path"]
         form_data = session["collected_data"]
+        expected_fields = [field.name for field in session["fields"]]
+
+        # Log validation info
+        collected_fields = set(form_data.keys())
+        expected_field_set = set(expected_fields)
+        missing_fields = expected_field_set - collected_fields
+
+        if missing_fields:
+            logger.warning(
+                f"Session {session_id}: Expected fields not collected: {missing_fields}"
+            )
+
+        logger.info(
+            f"Session {session_id}: Collected {len(collected_fields)}/{len(expected_fields)} fields"
+        )
+        logger.info(f"Collected data: {form_data}")
 
         # Generate output file path
         output_dir = os.path.join(settings.upload_dir, "filled")
         os.makedirs(output_dir, exist_ok=True)
 
         output_path = os.path.join(output_dir, f"{session_id}_filled.pdf")
+        flattened_path = os.path.join(output_dir, f"{session_id}_flattened.pdf")
 
         # Fill the PDF
         filled_pdf_path = pdf_filler.fill_pdf(
@@ -244,11 +261,14 @@ async def download_filled_pdf(session_id: str) -> FileResponse:
             form_data
         )
 
+        # Flatten the PDF so values are visible in all PDF viewers
+        final_pdf_path = pdf_filler.flatten_pdf(filled_pdf_path, flattened_path)
+
         logger.info(f"Generated filled PDF for session: {session_id}")
 
-        # Return the file
+        # Return the flattened file
         return FileResponse(
-            filled_pdf_path,
+            final_pdf_path,
             media_type="application/pdf",
             filename=f"filled_form_{session['form_id']}.pdf"
         )
@@ -276,6 +296,8 @@ async def download_filled_pdf(session_id: str) -> FileResponse:
 async def delete_session(session_id: str):
     """Delete a conversation session."""
     try:
+        # Clean up pre-generated questions
+        conversation_manager.cleanup_session(session_id)
         session_manager.delete_session(session_id)
         logger.info(f"Deleted session: {session_id}")
         return {"message": "Session deleted successfully"}
