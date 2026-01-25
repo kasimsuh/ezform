@@ -4,7 +4,6 @@ import Footer from "./components/Footer";
 import ResetBtn from "./components/ResetBtn";
 
 import "./App.css";
-import logo from "./assets/EZ Form.png";
 import DownloadBtn from "./components/DownloadBtn";
 import FormProgress from "./components/FormProgress";
 import CompletedFields from "./components/CompletedFields";
@@ -517,7 +516,7 @@ function App() {
 
   return (
     <div className="app">
-      <Header />
+      <Header resetToUpload={resetToUpload} />
       <main className="app-main">
         {!sessionId ? (
           <div className="upload-section">
