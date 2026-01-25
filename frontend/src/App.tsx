@@ -113,10 +113,16 @@ function App() {
         data.next_question,
         data.message,
       ].filter(Boolean);
-      const assistantText =
+      let assistantText =
         assistantParts.length > 0
           ? assistantParts.join(" ")
           : "Thanks! Let's continue.";
+
+      // If form is complete, append the completion message so it's spoken as one continuous message
+      if (data.completed) {
+        assistantText +=
+          " Great! Your form is complete. You can now download the filled form using the download button.";
+      }
 
       // Add assistant message
       const assistantMessage: ChatMessage = {
@@ -125,19 +131,10 @@ function App() {
       };
       setMessages((prev) => [...prev, assistantMessage]);
 
-      // Speak the response
+      // Speak the response (single call, no interruption)
       speakMessage(assistantText);
 
       await refreshSessionStatus(currentSessionId);
-
-      // If form is complete, offer to download
-      if (data.completed) {
-        setTimeout(() => {
-          speakMessage(
-            "Great! Your form is complete. Would you like me to download the filled form for you?",
-          );
-        }, 2000);
-      }
     } catch (error) {
       console.error("Chat error:", error);
       const errorMessage: ChatMessage = {

@@ -146,7 +146,7 @@ class PDFParserService:
         Returns:
             List of options or None
         """
-        # Check for options in choice fields
+        # Check for options in choice fields (dropdowns)
         options = field_data.get("/Opt")
         if options:
             # Options can be a list of strings or tuples (export_value, display_value)
@@ -157,6 +157,52 @@ class PDFParserService:
                 else:
                     result.append(str(opt))
             return result
+
+        # For radio buttons, extract options from appearance states or kids
+        field_type_str = field_data.get("/FT", "")
+        if field_type_str == "/Btn":
+            options_set = set()
+
+            # Check /Kids for radio button children
+            kids = field_data.get("/Kids", [])
+            for kid in kids:
+                if hasattr(kid, 'get_object'):
+                    kid_obj = kid.get_object()
+                else:
+                    kid_obj = kid
+
+                # Get appearance states from child
+                ap = kid_obj.get("/AP", {})
+                if hasattr(ap, 'get_object'):
+                    ap = ap.get_object()
+
+                normal_ap = ap.get("/N", {})
+                if hasattr(normal_ap, 'get_object'):
+                    normal_ap = normal_ap.get_object()
+
+                if isinstance(normal_ap, dict):
+                    for state in normal_ap.keys():
+                        state_str = str(state).lstrip("/")
+                        if state_str.lower() != "off":
+                            options_set.add(state_str)
+
+            # Also check the field's own appearance states
+            ap = field_data.get("/AP", {})
+            if hasattr(ap, 'get_object'):
+                ap = ap.get_object()
+
+            normal_ap = ap.get("/N", {}) if isinstance(ap, dict) else {}
+            if hasattr(normal_ap, 'get_object'):
+                normal_ap = normal_ap.get_object()
+
+            if isinstance(normal_ap, dict):
+                for state in normal_ap.keys():
+                    state_str = str(state).lstrip("/")
+                    if state_str.lower() != "off":
+                        options_set.add(state_str)
+
+            if options_set:
+                return list(options_set)
 
         return None
 

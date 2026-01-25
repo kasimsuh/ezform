@@ -1,5 +1,6 @@
 from fillpdf import fillpdfs
-from typing import Dict, Any, Tuple
+from pypdf import PdfReader
+from typing import Dict, Any, Tuple, List
 import logging
 import os
 import re
@@ -40,6 +41,55 @@ def normalize_field_name(name: str) -> str:
         .replace("-", "")
         .replace("\t", "")
     )
+
+
+def normalize_option_value(value: str) -> str:
+    """Normalize option value for comparison (lowercase, no special chars)."""
+    return (
+        value.lower()
+        .replace(" ", "")
+        .replace("_", "")
+        .replace("-", "")
+        .replace(".", "")
+    )
+
+
+def match_option_value(user_value: str, pdf_options: list) -> str:
+    """Match user input to one of the actual PDF option values.
+
+    Args:
+        user_value: The value from user input (e.g., "St. George")
+        pdf_options: List of actual PDF option values (e.g., ["st._george", "scarborough_utsc"])
+
+    Returns:
+        The matching PDF option value, or original user_value if no match found
+    """
+    if not pdf_options:
+        return user_value
+
+    user_normalized = normalize_option_value(user_value)
+
+    # Try exact match first
+    for opt in pdf_options:
+        if opt == user_value:
+            return opt
+
+    # Try normalized match
+    for opt in pdf_options:
+        opt_normalized = normalize_option_value(str(opt))
+        if user_normalized == opt_normalized:
+            logger.info(f"Option match: '{user_value}' -> '{opt}'")
+            return opt
+
+    # Try partial match (user value contains option or vice versa)
+    for opt in pdf_options:
+        opt_normalized = normalize_option_value(str(opt))
+        if user_normalized in opt_normalized or opt_normalized in user_normalized:
+            logger.info(f"Partial option match: '{user_value}' -> '{opt}'")
+            return opt
+
+    logger.warning(f"No option match found for '{user_value}' in {pdf_options}")
+    return user_value
 
 
 class PDFFillerService:
@@ -165,6 +215,10 @@ class PDFFillerService:
             if unfilled_fields:
                 logger.warning(f"Unfilled PDF fields: {unfilled_fields}")
 
+            # Get field options for dropdown/radio matching
+            field_options = self.get_field_options(input_pdf_path)
+            logger.info(f"Field options from PDF: {field_options}")
+
             # Convert form_data values to strings (fillpdf requires string values)
             # Also handle checkbox values (PDF expects "Yes"/"Off" not "true"/"false")
             string_form_data = {}
@@ -179,7 +233,11 @@ class PDFFillerService:
                 elif str(value).lower() in ("false", "no", "off", "0", "unchecked"):
                     string_form_data[key] = "Off"
                 else:
-                    string_form_data[key] = str(value)
+                    str_value = str(value)
+                    # Check if this field has options (dropdown/radio) and match the value
+                    if key in field_options:
+                        str_value = match_option_value(str_value, field_options[key])
+                    string_form_data[key] = str_value
 
             # Fill the PDF using fillpdf
             fillpdfs.write_fillable_pdf(
@@ -296,6 +354,74 @@ class PDFFillerService:
         except Exception as e:
             logger.error(f"Failed to get PDF fields: {str(e)}")
             raise PDFFillingException(f"Failed to get PDF fields: {str(e)}")
+
+    def get_field_options(self, pdf_path: str) -> Dict[str, List[str]]:
+        """Get options for dropdown and radio button fields using pypdf.
+
+        Args:
+            pdf_path: Path to the PDF file
+
+        Returns:
+            Dictionary mapping field names to their options
+        """
+        field_options = {}
+        try:
+            reader = PdfReader(pdf_path)
+            fields = reader.get_fields()
+
+            if not fields:
+                return field_options
+
+            for field_name, field_data in fields.items():
+                # Extract options from /Opt key (used by dropdowns)
+                options = field_data.get("/Opt")
+                if options:
+                    result = []
+                    for opt in options:
+                        if isinstance(opt, tuple) and len(opt) >= 2:
+                            # (export_value, display_value) - use export value for matching
+                            result.append(str(opt[0]))
+                        else:
+                            result.append(str(opt))
+                    if result:
+                        field_options[field_name] = result
+                        continue
+
+                # For radio buttons, extract from appearance states in /Kids
+                field_type_str = field_data.get("/FT", "")
+                if field_type_str == "/Btn":
+                    options_set = set()
+
+                    # Check /Kids for radio button children
+                    kids = field_data.get("/Kids", [])
+                    for kid in kids:
+                        if hasattr(kid, 'get_object'):
+                            kid_obj = kid.get_object()
+                        else:
+                            kid_obj = kid
+
+                        # Get appearance states from child
+                        ap = kid_obj.get("/AP", {})
+                        if hasattr(ap, 'get_object'):
+                            ap = ap.get_object()
+
+                        normal_ap = ap.get("/N", {})
+                        if hasattr(normal_ap, 'get_object'):
+                            normal_ap = normal_ap.get_object()
+
+                        if isinstance(normal_ap, dict):
+                            for state in normal_ap.keys():
+                                state_str = str(state).lstrip("/")
+                                if state_str.lower() != "off":
+                                    options_set.add(state_str)
+
+                    if options_set:
+                        field_options[field_name] = list(options_set)
+
+        except Exception as e:
+            logger.warning(f"Could not extract field options: {e}")
+
+        return field_options
 
 
 # Global PDF filler instance

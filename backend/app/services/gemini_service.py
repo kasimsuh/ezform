@@ -36,13 +36,45 @@ QUESTION_PATTERNS = [
 # Template questions for common field types
 QUESTION_TEMPLATES = {
     "text": "Please enter your {label}.",
-    "checkbox": "Would you like to check '{label}'? Just say yes or no.",
-    "radio": "For {label}, please choose one: {options}",
-    "dropdown": "Please select one option for {label}: {options}",
-    "date": "What date would you like for {label}? (e.g., January 15, 2024)",
+    "checkbox": "Would you like to check '{label}'? Say yes or no.",
+    "radio": "For {label}, please choose one of the following options: {options}. Which one would you like?",
+    "dropdown": "For {label}, your options are: {options}. Which one would you like?",
+    "date": "What date would you like for {label}? For example, January 15, 2024.",
     "number": "Please enter the number for {label}.",
     "signature": "Please type your name to sign for {label}.",
 }
+
+
+def _clean_option_for_display(option: str) -> str:
+    """Clean option value for user-friendly display.
+
+    Example: "st._george" -> "St. George"
+             "scarborough_utsc" -> "Scarborough Utsc"
+    """
+    # Replace underscores and dots with spaces
+    cleaned = option.replace("_", " ").replace(".", " ")
+    # Remove extra spaces
+    cleaned = " ".join(cleaned.split())
+    # Title case
+    cleaned = cleaned.title()
+    return cleaned
+
+
+def _format_options_for_speech(options: List[str]) -> str:
+    """Format options in a speech-friendly numbered list.
+
+    Example: ["st._george", "scarborough_utsc"]
+    Returns: "Option 1: St. George. Option 2: Scarborough Utsc"
+    """
+    if not options:
+        return ""
+
+    formatted = []
+    for i, opt in enumerate(options, 1):
+        display_opt = _clean_option_for_display(opt)
+        formatted.append(f"Option {i}: {display_opt}")
+
+    return ". ".join(formatted)
 
 
 class GeminiService:
@@ -77,7 +109,7 @@ class GeminiService:
     ) -> str:
         """Get a template-based question (instant, no API call)."""
         template = QUESTION_TEMPLATES.get(field_type, QUESTION_TEMPLATES["text"])
-        options_str = ", ".join(options) if options else ""
+        options_str = _format_options_for_speech(options) if options else ""
         return template.format(label=field_label, options=options_str)
 
     def generate_question(
@@ -101,23 +133,24 @@ class GeminiService:
             return self._get_template_question(field_type, field_label, options)
 
         try:
-            prompt = f"""You are a friendly assistant helping someone fill out a form.
+            prompt = f"""You are a friendly assistant helping someone fill out a form using voice.
+The question will be read aloud by text-to-speech, so make it clear and easy to listen to.
 
-Generate a simple, conversational question to ask for this field:
+Generate a conversational question for this field:
 - Field name: {field_label}
 - Field type: {field_type}
 - Required: {'Yes' if field_required else 'No (optional)'}
 """
             if options:
-                prompt += f"- Available options: {', '.join(options)}\n"
+                options_formatted = _format_options_for_speech(options)
+                prompt += f"- Available options (read them out clearly): {options_formatted}\n"
 
             prompt += """
 Rules:
-- Keep it to ONE short sentence
-- Be friendly and clear
-- If there are options, list them clearly
+- Keep it conversational and friendly
+- If there are options, READ OUT each option clearly with its number (e.g., "Option 1: Choice A, Option 2: Choice B")
+- This will be spoken aloud, so avoid abbreviations
 - Do NOT use JSON or any special formatting
-- Just write the question naturally
 - The question MUST end with a question mark (?)
 
 Question:"""
